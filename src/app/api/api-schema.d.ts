@@ -97,31 +97,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/{project_id}/envelope/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Event Envelope
-         * @description Envelopes can contain various types of data.
-         *     GlitchTip supports issue events and transaction events.
-         *     Ignore other data types.
-         *     Do support multiple valid events
-         *     Make as few io calls as possible. Some language SDKs (PHP) cannot run async code
-         *     and will block while waiting for GlitchTip to respond.
-         */
-        post: operations["apps_event_ingest_api_event_envelope"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/{project_id}/security/": {
         parameters: {
             query?: never;
@@ -180,7 +155,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/0/projects/{organization_slug}/{project_slug}/files/difs/assemble/": {
+    "/api/0/projects/{organization_slug}/{project_slug}/files/difs/assemble": {
         parameters: {
             query?: never;
             header?: never;
@@ -611,15 +586,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/0/observability/django/": {
+    "/api/0/organizations/{organization_slug}/logs/": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Django Prometheus Metrics */
-        get: operations["apps_observability_api_django_prometheus_metrics"];
+        /**
+         * List Logs
+         * @description List log events for an organization with optional filtering.
+         *
+         *     Supports filtering by:
+         *     - project: List of project IDs
+         *     - level: List of log levels (trace, debug, info, warn, error, fatal)
+         *     - service: Service name
+         *     - traceId: Trace ID for correlation
+         *     - query: Full-text search in log body
+         *     - start/end: Time range filtering
+         */
+        get: operations["apps_logs_api_list_logs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/0/organizations/{organization_slug}/logs/{log_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Log
+         * @description Get a single log event by ID.
+         */
+        get: operations["apps_logs_api_get_log"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2049,6 +2055,7 @@ export interface components {
             /** Fingerprint */
             fingerprint?: (string | null)[] | null;
             exception?: components["schemas"]["IngestValueEventException"] | null;
+            threads?: components["schemas"]["ValueEventThread"] | null;
             /** Message */
             message?: string | components["schemas"]["EventMessage"] | null;
             template?: components["schemas"]["EventTemplate"] | null;
@@ -2072,8 +2079,8 @@ export interface components {
             /** Message */
             message?: string | null;
             /** Params */
-            params?: string[] | {
-                [key: string]: string;
+            params?: (string | null)[] | {
+                [key: string]: string | null;
             } | null;
         };
         /** EventTemplate */
@@ -2343,6 +2350,19 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** Thread */
+        Thread: {
+            /** Id */
+            id?: number | string | null;
+            /** Current */
+            current?: boolean | null;
+            /** Crashed */
+            crashed?: boolean | null;
+            /** Name */
+            name?: string | null;
+            stacktrace?: components["schemas"]["StackTrace"] | null;
+            raw_stacktrace?: components["schemas"]["StackTrace"] | null;
+        };
         TraceContext: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -2357,15 +2377,11 @@ export interface components {
             /** Values */
             values: components["schemas"]["EventBreadcrumb"][];
         };
-        /** EnvelopeIngestOut */
-        EnvelopeIngestOut: {
-            /** Id */
-            id?: string | null;
+        /** ValueEventThread */
+        ValueEventThread: {
+            /** Values */
+            values: components["schemas"]["Thread"][];
         };
-        /** EnvelopeSchema */
-        EnvelopeSchema: {
-            [key: string]: unknown;
-        }[];
         /**
          * CSPReportSchema
          * @description https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy-Report-Only#violation_report_syntax
@@ -3157,6 +3173,127 @@ export interface components {
             /** Id */
             id: string[];
         };
+        /**
+         * LogFilterSchema
+         * @description Schema for log filtering parameters.
+         */
+        LogFilterSchema: {
+            /**
+             * Project
+             * @description Filter by project IDs
+             */
+            project?: number[] | null;
+            /**
+             * Level
+             * @description Filter by log levels
+             */
+            level?: string[] | null;
+            /**
+             * Service
+             * @description Filter by service name
+             */
+            service?: string | null;
+            /**
+             * Traceid
+             * @description Filter by trace ID
+             */
+            traceId?: string | null;
+            /**
+             * Query
+             * @description Search in log body
+             */
+            query?: string | null;
+            /**
+             * Start
+             * @description Start of time range
+             */
+            start?: string | null;
+            /**
+             * End
+             * @description End of time range
+             */
+            end?: string | null;
+        };
+        /**
+         * LogEventSchema
+         * @description Schema for log event API responses.
+         */
+        LogEventSchema: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Timestamp
+             * Format: date-time
+             */
+            timestamp: string;
+            /**
+             * Received
+             * Format: date-time
+             */
+            received: string;
+            /** Level */
+            level: string;
+            /** Body */
+            body: string;
+            /** Service */
+            service: string;
+            /** Traceid */
+            traceID?: string | null;
+            /** Spanid */
+            spanID?: string | null;
+            /** Severitynumber */
+            severityNumber?: number | null;
+            /** Data */
+            data?: {
+                [key: string]: unknown;
+            };
+            /** Projectid */
+            projectId: number;
+        };
+        /**
+         * LogEventDetailSchema
+         * @description Extended schema for single log event detail.
+         */
+        LogEventDetailSchema: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Timestamp
+             * Format: date-time
+             */
+            timestamp: string;
+            /**
+             * Received
+             * Format: date-time
+             */
+            received: string;
+            /** Level */
+            level: string;
+            /** Body */
+            body: string;
+            /** Service */
+            service: string;
+            /** Traceid */
+            traceID?: string | null;
+            /** Spanid */
+            spanID?: string | null;
+            /** Severitynumber */
+            severityNumber?: number | null;
+            /** Data */
+            data?: {
+                [key: string]: unknown;
+            };
+            /** Projectid */
+            projectId: number;
+            /** Organizationid */
+            organizationId: number;
+        };
         /** OrganizationSchema */
         OrganizationSchema: {
             /**
@@ -3536,11 +3673,8 @@ export interface components {
         };
         /** TransactionEventSchema */
         TransactionEventSchema: {
-            /**
-             * Event Id
-             * Format: uuid
-             */
-            event_id?: string;
+            /** Event Id */
+            event_id?: string | null;
             /**
              * Timestamp
              * @description Datetime reported by client as the time the measurement finished
@@ -3888,6 +4022,10 @@ export interface components {
              * Format: date-time
              */
             startDate: string;
+            /** Subscription Cycle Start */
+            subscriptionCycleStart?: string | null;
+            /** Subscription Cycle End */
+            subscriptionCycleEnd?: string | null;
         };
         /**
          * SubscriptionStatus
@@ -4574,32 +4712,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EventIngestOut"];
-                };
-            };
-        };
-    };
-    apps_event_ingest_api_event_envelope: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EnvelopeSchema"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EnvelopeIngestOut"];
                 };
             };
         };
@@ -5566,11 +5678,32 @@ export interface operations {
             };
         };
     };
-    apps_observability_api_django_prometheus_metrics: {
+    apps_logs_api_list_logs: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Filter by project IDs */
+                project?: number[] | null;
+                /** @description Filter by log levels */
+                level?: string[] | null;
+                /** @description Filter by service name */
+                service?: string | null;
+                /** @description Filter by trace ID */
+                traceId?: string | null;
+                /** @description Search in log body */
+                query?: string | null;
+                /** @description Start of time range */
+                start?: string | null;
+                /** @description End of time range */
+                end?: string | null;
+                /** @description Number of results to return per page. */
+                limit?: number | null;
+                /** @description The pagination cursor value. */
+                cursor?: string | null;
+            };
             header?: never;
-            path?: never;
+            path: {
+                organization_slug: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -5580,7 +5713,32 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["LogEventSchema"][];
+                };
+            };
+        };
+    };
+    apps_logs_api_get_log: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_slug: string;
+                log_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogEventDetailSchema"];
+                };
             };
         };
     };
